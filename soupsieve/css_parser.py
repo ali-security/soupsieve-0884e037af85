@@ -99,17 +99,19 @@ COMMENTS = r'(?:/\*[^*]*\*+(?:[^/*][^*]*\*+)*/)'
 WSC = r'(?:{ws}|{comments})'.format(ws=WS, comments=COMMENTS)
 # CSS escapes
 CSS_ESCAPES = r'(?:\\(?:[a-f0-9]{{1,6}}{ws}?|[^\r\n\f]|$))'.format(ws=WS)
-CSS_STRING_ESCAPES = r'(?:\\(?:[a-f0-9]{{1,6}}{ws}?|[^\r\n\f]|$|{nl}))'.format(ws=WS, nl=NEWLINE)
+CSS_STRING_ESCAPES = r'(?:\\(?:[a-f0-9]{{1,6}}{ws}?|{nl}|[^\r\n\f]|$))'.format(ws=WS, nl=NEWLINE)
 # CSS Identifier
 IDENTIFIER = r'''
 (?:(?:-?(?:[^\x00-\x2f\x30-\x40\x5B-\x5E\x60\x7B-\x9f]|{esc})+|--)
 (?:[^\x00-\x2c\x2e\x2f\x3A-\x40\x5B-\x5E\x60\x7B-\x9f]|{esc})*)
 '''.format(esc=CSS_ESCAPES)
 # `nth` content
-NTH = r'(?:[-+])?(?:[0-9]+n?|n)(?:(?<=n){ws}*(?:[-+]){ws}*(?:[0-9]+))?'.format(ws=WSC)
+NTH = r'[-+]?(?:[0-9]+n?|n)(?:(?<=n){ws}*[-+]{ws}*[0-9]+)?'.format(ws=WSC)
 # Value: quoted string or identifier
 VALUE = r'''
-(?:"(?:\\(?:.|{nl})|[^\\"\r\n\f]+)*?"|'(?:\\(?:.|{nl})|[^\\'\r\n\f]+)*?'|{ident}+)
+(?:"(?:\\(?:{nl}|[^\r\n\f])|[^\\"\r\n\f])*"|
+'(?:\\(?:{nl}|[^\r\n\f])|[^\\'\r\n\f])*'|
+{ident})
 '''.format(nl=NEWLINE, ident=IDENTIFIER)
 # Attribute value comparison. `!=` is handled special as it is non-standard.
 ATTR = r'''
@@ -125,7 +127,7 @@ PAT_CLASS = r'\.{ident}'.format(ident=IDENTIFIER)
 PAT_TAG = r'(?P<tag_ns>(?:{ident}|\*)?\|)?(?P<tag_name>{ident}|\*)'.format(ident=IDENTIFIER)
 # Attributes (`[attr]`, `[attr=value]`, etc.)
 PAT_ATTR = r'''
-\[{ws}*(?P<attr_ns>(?:{ident}|\*)?\|)?(?P<attr_name>{ident}){attr}
+\[{ws}*(?P<attr_ns>(?:{ident}|\*)?\|(?!=))?(?P<attr_name>{ident}){attr}
 '''.format(ws=WSC, ident=IDENTIFIER, attr=ATTR)
 # Pseudo class (`:pseudo-class`, `:pseudo-class(`)
 PAT_PSEUDO_CLASS = r'(?P<name>:{ident})(?P<open>\({ws}*)?'.format(ws=WSC, ident=IDENTIFIER)
@@ -156,7 +158,9 @@ PAT_PSEUDO_LANG = r'{name}(?P<values>{value}(?:{ws}*,{ws}*{value})*){ws}*\)'.for
 # Pseudo class direction (`:dir(ltr)`)
 PAT_PSEUDO_DIR = r'{name}(?P<dir>ltr|rtl){ws}*\)'.format(name=PAT_PSEUDO_CLASS_SPECIAL, ws=WSC)
 # Combining characters (`>`, `~`, ` `, `+`, `,`)
-PAT_COMBINE = r'{wsc}*?(?P<relation>[,+>~]|{ws}(?![,+>~])){wsc}*'.format(ws=WS, wsc=WSC)
+PAT_COMBINE = r'{comments}*(?={ws}|[,+>~]){wsc}*(?P<relation>[,+>~])?{wsc}*'.format(
+    comments=COMMENTS, ws=WS, wsc=WSC
+)
 # Extra: Contains (`:contains(text)`)
 PAT_PSEUDO_CONTAINS = r'{name}(?P<values>{value}(?:{ws}*,{ws}*{value})*){ws}*\)'.format(
     name=PAT_PSEUDO_CLASS_SPECIAL, ws=WSC, value=VALUE
@@ -773,7 +777,7 @@ class CSSParser:
     ) -> tuple[bool, _Selector, str]:
         """Parse combinator tokens."""
 
-        combinator = m.group('relation').strip()
+        combinator = m.group('relation')
         if not combinator:
             combinator = WS_COMBINATOR
         if combinator == COMMA_COMBINATOR:
@@ -818,7 +822,7 @@ class CSSParser:
     ) -> tuple[bool, _Selector]:
         """Parse combinator tokens."""
 
-        combinator = m.group('relation').strip()
+        combinator = m.group('relation')
         if not combinator:
             combinator = WS_COMBINATOR
         if not has_selector:

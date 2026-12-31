@@ -103,6 +103,41 @@ class TestCase(unittest.TestCase):
         with self.assertRaises(exception):
             self.compile_pattern(pattern, namespaces=namespace, custom=custom)
 
+    def assert_raises_before_timeout(self, pattern, exception, timeout=3):
+        """
+        Assert raises, and that it does so before the timeout expires.
+
+        Windows has no `SIGALRM`, so there we can only assert that it raises.
+        """
+
+        import platform
+
+        print('----Running Assert Timeout Test----')
+        if platform.system() == 'Windows':
+            with self.assertRaises(exception):
+                sv.compile(pattern)
+            return
+
+        import signal
+
+        def timeout_handler(signum, frame):
+            raise TimeoutError
+
+        handler = signal.signal(signal.SIGALRM, timeout_handler)
+        signal.alarm(timeout)
+
+        passed = False
+        try:
+            with self.assertRaises(exception):
+                sv.compile(pattern)
+            passed = True
+        except TimeoutError:
+            pass
+        finally:
+            signal.alarm(0)
+            signal.signal(signal.SIGALRM, handler)
+        self.assertTrue(passed, 'Compiling {!r} timed out'.format(pattern))
+
     def assert_selector(self, markup, selectors, expected_ids, namespaces={}, custom=None, flags=0):
         """Assert selector."""
 

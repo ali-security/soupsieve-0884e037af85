@@ -67,6 +67,12 @@ class TestSoupContains(util.TestCase):
             flags=util.HTML
         )
 
+    def test_contains_unclosed_quote(self):
+        """Test contains with an unclosed quoted value fails for syntax error, not timeout error."""
+
+        self.assert_raises_before_timeout('body :-soup-contains("' + ('x' * 300), sv.SelectorSyntaxError)
+        self.assert_raises_before_timeout("body :-soup-contains('" + ('x' * 300), sv.SelectorSyntaxError)
+
     def test_contains_list(self):
         """Test contains list."""
 
